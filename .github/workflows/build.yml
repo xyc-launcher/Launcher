@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  push:
+    branches: [ main, linux ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compile launcher.jar (release 17)
+        run: |
+          mkdir -p out
+          javac --release 17 -encoding UTF-8 -d out $(find src -name '*.java')
+          jar cfe launcher.jar com.mclauncher.main.Main -C out .
+          ls -la launcher.jar
+
+      - name: Headless smoke test (non-fatal)
+        continue-on-error: true
+        run: |
+          mkdir -p out-test
+          javac -cp out -d out-test HeadlessTest.java
+          java -cp out:out-test HeadlessTest
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xyc-launcher
+          path: launcher.jar
+          if-no-files-found: error
