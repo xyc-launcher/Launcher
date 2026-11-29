@@ -47,12 +47,15 @@ chmod +x run.sh
 
 ## 校验与签名（Windows）
 
-原始两个 exe 都是 4MB，`32BIT包为 3MB。下载后可核对哈希：
+两个 exe 体积相同（9,732,224 字节，约 9.3MB），逐字节不同（外壳不同）。下载后可核对哈希：
 
 | 文件 | SHA-256 |
 | --- | --- |
-| `xyc.Launcher.v1.0.6.exe` | `sha256:我懒得写自己去仓库看` |
-| `xyc.Launcher.32bit.v1.0.6.exe` | `sha256:我懒得写自己去仓库看` |
+| `xyc.Launcher.v1.0.6.exe`（64 位，9,732,224 字节） | `sha256:b0d49c8bb4c67497025cdf051b5844934aff3bdcab0b3bf9b2edd87093e25dc9` |
+| `xyc.Launcher.32bit.v1.0.6.exe`（9,732,224 字节） | `sha256:af8c79e7fd029e6bac1a40671a32b31dc901e34e0b4bc99782f6b41ff8781c5d` |
+| `xyc.Launcher.Linux.v1.0.6.zip`（10,261,175 字节） | `sha256:c18aec453a56cccf0707eb9ac5a74404c058a5473e0e09ccd367fc1592260ac8` |
+
+> 校验对象为当前 Release（tag `Launcher`）里的 `ProMax` 版本文件；发布新版后请同步更新本表。
 
 对得上就是原版，对不上别运行。
 
