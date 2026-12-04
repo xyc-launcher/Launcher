@@ -14,9 +14,9 @@
 | 平台 | 形态 | 说明 |
 | --- | --- | --- |
 | Windows | `.NET 外壳 + 内嵌 jar`（两个 exe：64 / 32 位） | 外壳负责读 jar、找 Java、起进程，外加自动更新、P2P、证书回落等 Windows 专有功能；拆解分析见 [unpacked/README.md](unpacked/README.md) |
-| Linux | `linux/` 绿色便携目录 | `run.sh` 自动识别 X11/Wayland、优先复用系统 Java，找不到才下 Temurin JRE 21；目录自包含（脚本 + jar + 源码 + 图标），可整拷独立使用 |
+| Linux | `linux/` 绿色便携目录 | `run.sh` 自动识别 X11/Wayland、优先复用系统 Java，找不到才下 Temurin JRE 21；目录自包含（脚本 + jar + 图标），可整拷独立使用；源码统一在仓库根 `src/`，`build.sh` 会自动找到 `../src` |
 
-仓库根目录 = Windows 版（`run.bat` / `build.bat` / `unpacked/`，exe 本体在 Releases 下载）；`linux/` = 完整 Linux 版。两套互不干扰。
+仓库根目录 = Windows 版（`run.bat` / `build.bat` / `unpacked/`，exe 本体在 Releases 下载）；`linux/` = Linux 便携版脚本与运行文件。两套共用仓库根 `src/` 这一份源码（2026-12 起已删除 `linux/src` 重复副本，改源码只改一处，两边同时生效）。
 
 ### jar 结构（src/ → launcher.jar）
 
@@ -50,6 +50,8 @@ Release 的 `unpacked/classes/com/mclauncher/core/` 比 `src/` 多这些（只�
 
 ## 2. 构建方式
 
+**编译全部用云端编译**：日常构建统一走 GitHub Actions 云端流水线（见第 3 节），本地无需搭 JDK 环境；本节命令仅作云端不可用时的应急与调试。
+
 ### Windows：build.bat
 
 仓库根目录双击或命令行运行。默认找 `C:\Program Files (x86)\Android\openjdk\jdk-17.0.14\bin`，找不到就用 PATH 里的 `javac`/`jar`。编译 `src/com/mclauncher/{core,ui,main}/*.java` 到 `out/`，打包为 `launcher.jar`（入口 `com.mclauncher.main.Main`），覆盖根目录的 `launcher.jar`。需要 JDK 17+。
@@ -73,7 +75,18 @@ java -cp out:launcher.jar HeadlessTest
 
 覆盖：JSON 往返、离线账号 UUID、maven 坐标→路径、Fabric/Quilt 版本列表（联网）、Modrinth 搜索（联网）、config 持久化。
 
-## 3. CI 流程（.github/workflows/build.yml）
+## 3. CI 流程（.github/workflows/）
+
+`.github/workflows/` 下四条云端流水线分工如下（编译全部用云端编译，本地构建仅作应急）：
+
+| workflow | 触发 | 作用 |
+| --- | --- | --- |
+| `build.yml` | push（`main` / `linux`）、任意 PR、手动 | 编译 `src` → `launcher.jar` + 无头冒烟测试，上传 artifact |
+| `code-review.yml` | push（`main` / `linux`）、任意 PR、手动 | 代码审核：JDK 17 / 21 矩阵编译 `src/` + 冲突标记 / 行尾空白 / UTF-8 代码卫生检查 |
+| `docs-review.yml` | push / PR 改动 md、每周一巡检、手动 | 文档审核：markdownlint（配置 `.markdownlint.jsonc`）+ lychee 链接检查（链接失败只报告不阻塞） |
+| `release.yml` | 推送 `v*` tag、手动 | 发行版编译：构建 `launcher.jar` + 冒烟测试；打 `v*` tag 自动发 GitHub Release 并附 jar 与 SHA-256 |
+
+### build.yml 细节
 
 - **触发**：push 到 `main` / `linux` 分支、任意 PR、手动 `workflow_dispatch`
 - **Runner**：ubuntu-latest，单个 `build` job
@@ -190,24 +203,20 @@ chmod +x wayland-check.sh
 
 ## 8. Linux 目录结构与编译（自旧 README 移入）
 
-`linux/` 是自包含的一整份，拷到任意位置都能跑：
+`linux/` 是自包含的一整份，拷到任意位置都能跑（源码在仓库根 `src/`，不再随目录重复携带）：
 
-```
+```text
 linux/
 ├── run.sh                 主启动脚本（自动识别 X11/Wayland，自动找/下 Java）
 ├── wayland-check.sh       Wayland 原生支持诊断
-├── build.sh               从源码重新编译 launcher.jar
+├── build.sh               从源码重新编译 launcher.jar（自动找 ../src）
 ├── install-desktop.sh     注册到应用菜单/桌面
 ├── xyc-launcher.desktop   桌面项模板
 ├── launcher.jar           启动器本体（跨平台）
+├── assets/icon.png        图标（desktop 项引用）
 ├── config.json            首次运行后自动生成（含账号，勿外发）
 ├── .jbr/                  Wayland 原生运行时（首次在 Wayland 下运行自动下载）
-├── .minecraft/            游戏目录（版本/库/资源/运行时/整合包实例）
-├── src/                   完整 Java 源码
-├── assets/icon.png        图标
-├── HeadlessTest.java      无头逻辑自测
-├── LICENSE                MIT
-└── SECURITY.md            安全说明
+└── .minecraft/            游戏目录（版本/库/资源/运行时/整合包实例）
 ```
 
-从源码重新编译需要 JDK（含 `javac`，如 `sudo apt install openjdk-21-jdk`），用法见上文「构建方式」。
+从源码重新编译需要 JDK（含 `javac`，如 `sudo apt install openjdk-21-jdk`）和完整仓库（仓库根 `src/`），用法见上文「构建方式」；只拷走 `linux/` 目录的场景直接用自带 `launcher.jar` 或到 Releases 下载。
