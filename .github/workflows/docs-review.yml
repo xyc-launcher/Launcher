@@ -49,6 +49,7 @@ jobs:
           args: >-
             --no-progress
             --max-retries 2
+            --exclude-mail
             --exclude '127\.0\.0\.1|localhost'
             "./**/*.md"
           fail: true
