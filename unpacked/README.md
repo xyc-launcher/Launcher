@@ -6,7 +6,7 @@
 
 exe 本身是个 **.NET 外壳**（PE32，C# 写的），真正的启动器是塞在它资源里的一个 jar：
 
-```
+```text
 xyc.Launcher1.0.1.exe  187,984 字节
 ├── .NET 外壳        .text   161,280 字节   ← 读 jar、找 Java、起进程
 ├── 图标 / 版本资源   .rsrc    18,432 字节
@@ -20,7 +20,7 @@ xyc.Launcher1.0.1.exe  187,984 字节
 ## 目录
 
 | 路径 | 是什么 |
-|---|---|
+| --- | --- |
 | `xyc_embedded.jar` | 从 exe 里原样取出的 jar，145,672 字节 |
 | `classes/` | 同一个 jar 展开后的内容，49 个 `.class` + `META-INF/MANIFEST.MF` + `icon.png` |
 | `shell/pe-info.txt` | PE 结构、版本资源、外壳方法名与字符串常量、证书摘要 |

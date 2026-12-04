@@ -1,0 +1,76 @@
+name: Code Review
+
+on:
+  push:
+    branches: [main, linux]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-matrix:
+    name: 代码审核 · 编译矩阵（JDK ${{ matrix.jdk }}）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        jdk: ["17", "21"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK ${{ matrix.jdk }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.jdk }}
+
+      - name: 编译源码（src/，--release 17）
+        run: |
+          set -euo pipefail
+          mkdir -p out-src
+          javac --release 17 -encoding UTF-8 -d out-src $(find src -name '*.java')
+          echo "src/ 编译通过：$(find out-src -name '*.class' | wc -l) 个 class"
+
+  hygiene:
+    name: 代码审核 · 代码卫生
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 合并冲突标记检查（.java / .yml / .sh）
+        run: |
+          set -euo pipefail
+          if grep -rnE '^(<{7}( |$)|={7}$|>{7}( |$))' --include='*.java' --include='*.yml' --include='*.sh' . ; then
+            echo "::error::发现未解决的合并冲突标记"
+            exit 1
+          fi
+          echo "无冲突标记"
+
+      - name: 行尾空白检查（.java）
+        run: |
+          set -euo pipefail
+          # [[:blank:]] = 空格或制表符（grep ERE 里 \t 不代表制表符，不能用）
+          bad=$(grep -rlE '[[:blank:]]+$' --include='*.java' . || true)
+          if [ -n "$bad" ]; then
+            echo "::error::以下 Java 文件存在行尾空白："
+            printf '%s\n' "$bad"
+            exit 1
+          fi
+          echo "无行尾空白"
+
+      - name: 中文字符串编码抽检（.java 应为合法 UTF-8）
+        run: |
+          set -euo pipefail
+          iconv -f UTF-8 -t UTF-8 $(find src -name '*.java') > /dev/null && echo "全部源码为合法 UTF-8"
+
+      - name: TODO / FIXME 盘点（仅报告，不阻塞）
+        run: |
+          if grep -rnE 'TODO|FIXME' --include='*.java' src ; then : ; else echo "（无 TODO / FIXME）"; fi

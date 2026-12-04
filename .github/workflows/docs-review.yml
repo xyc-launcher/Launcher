@@ -1,0 +1,54 @@
+name: Docs Review
+
+on:
+  push:
+    branches: [main, linux]
+    paths: ["**.md"]
+  pull_request:
+    paths: ["**.md"]
+  schedule:
+    # 每周一全量巡检（含链接检查，cron 用 UTC）
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  markdown-lint:
+    name: 文档审核 · Markdown 规范
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: markdownlint-cli2（配置见 .markdownlint.jsonc）
+        run: npx -y markdownlint-cli2 "**/*.md"
+
+  link-check:
+    name: 文档审核 · 链接巡检
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 外链可能临时限流 / 403，失败只报告不阻塞合并
+      - name: Lychee 链接检查（失败不阻塞）
+        uses: lycheeverse/lychee-action@v2
+        continue-on-error: true
+        with:
+          args: >-
+            --no-progress
+            --max-retries 2
+            --exclude '127\.0\.0\.1|localhost'
+            "./**/*.md"
+          fail: true

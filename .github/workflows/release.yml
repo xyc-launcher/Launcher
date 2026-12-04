@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 发行版编译 · launcher.jar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 编译打包（--release 17，入口 com.mclauncher.main.Main）
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          javac --release 17 -encoding UTF-8 -d out $(find src -name '*.java')
+          jar cfe launcher.jar com.mclauncher.main.Main -C out .
+          ls -la launcher.jar
+
+      # 覆盖 JSON 往返 / 离线 UUID / config 持久化等（联网用例失败不阻塞发行）
+      - name: 无头冒烟测试（失败不阻塞发行）
+        continue-on-error: true
+        run: |
+          mkdir -p out-test
+          javac -cp out -d out-test HeadlessTest.java
+          java -cp out:out-test HeadlessTest
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-jar
+          path: launcher.jar
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: 发布 GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 下载构建产物
+        uses: actions/download-artifact@v4
+        with:
+          name: launcher-jar
+          path: release
+
+      - name: 校验产物并输出 SHA-256
+        run: |
+          set -euo pipefail
+          test -f release/launcher.jar
+          ls -la release/
+          sha256sum release/launcher.jar
+
+      - name: 发布 Release（附件 launcher.jar）
+        uses: softprops/action-gh-release@v2
+        with:
+          name: xyc Launcher ${{ github.ref_name }}
+          generate_release_notes: true
+          files: release/launcher.jar

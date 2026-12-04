@@ -1,0 +1,14 @@
+{
+  // 文档审核用宽松基线：只卡结构性问题，不卡排版偏好。
+  // 中英日三语 README、表格与长链接较多，以下规则关闭或放宽。
+  "default": true,
+  "MD013": false,
+  "MD033": false,
+  "MD034": false,
+  "MD036": false,
+  "MD041": false,
+  "MD026": false,
+  "MD024": { "siblings_only": true },
+  "MD029": { "style": "ordered" },
+  "MD007": { "indent": 2 }
+}
